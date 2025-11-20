@@ -42,6 +42,11 @@ namespace UnityStandardAssets.Characters.FirstPerson
         private bool m_Jumping;
         private AudioSource m_AudioSource;
 
+        /**************************************/
+        [SerializeField] private bool m_IsSwimming;
+        [SerializeField] private float m_SwimGravityMultiplayer;
+        /**************************************/
+
         // Use this for initialization
         private void Start()
         {
@@ -109,7 +114,7 @@ namespace UnityStandardAssets.Characters.FirstPerson
             m_MoveDir.z = desiredMove.z*speed;
 
 
-            if (m_CharacterController.isGrounded)
+            if (m_CharacterController.isGrounded && !m_IsSwimming)
             {
                 m_MoveDir.y = -m_StickToGroundForce;
 
@@ -123,7 +128,26 @@ namespace UnityStandardAssets.Characters.FirstPerson
             }
             else
             {
-                m_MoveDir += Physics.gravity*m_GravityMultiplier*Time.fixedDeltaTime;
+                if (!m_IsSwimming)
+                {
+                    m_MoveDir += Physics.gravity*m_GravityMultiplier*Time.fixedDeltaTime;
+                }
+                else
+                {
+                    // Swim
+                    m_MoveDir.x = desiredMove.x * speed;
+                    m_MoveDir.z = desiredMove.z * speed;
+                    m_MoveDir.y += Physics.gravity.y * m_SwimGravityMultiplayer * Time.fixedDeltaTime;
+                    //m_MoveDir.y = 0;
+                    Debug.Log("Floating:" + Physics.gravity.y*10);
+
+                    if (m_Jump)
+                    {
+                        m_MoveDir.y = m_JumpSpeed;
+                        m_Jump = false;
+                        m_Jumping = true;
+                    }
+                }
             }
             m_CollisionFlags = m_CharacterController.Move(m_MoveDir*Time.fixedDeltaTime);
 
@@ -254,6 +278,26 @@ namespace UnityStandardAssets.Characters.FirstPerson
                 return;
             }
             body.AddForceAtPosition(m_CharacterController.velocity*0.1f, hit.point, ForceMode.Impulse);
+        }
+
+        private void OnTriggerEnter(Collider coll)
+        {
+            if (coll.gameObject.name == "WaterCollider")
+            {
+                Debug.Log("Entered trigger with " + coll.gameObject.name);
+                m_IsSwimming = true;
+                m_IsWalking = false;
+            }
+        }
+
+        private void OnTriggerExit(Collider coll)
+        {
+            if (coll.gameObject.name == "WaterCollider")
+            {
+                Debug.Log("Left trigger with " + coll.gameObject.name);
+                m_IsSwimming = false;
+                m_IsWalking = true;
+            }
         }
     }
 }
